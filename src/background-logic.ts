@@ -40,13 +40,25 @@ export function extractSurroundingContextFromSelection(doc: Document = document)
     ? container.parentElement
     : container as Element | null;
 
-  return element?.textContent?.trim() || '';
+  // 找到最近的块级元素（如p, div, article等）以获取完整上下文
+  let blockElement = element;
+  while (blockElement && !isBlockElement(blockElement)) {
+    blockElement = blockElement.parentElement;
+  }
+
+  return blockElement?.textContent?.trim() || element?.textContent?.trim() || '';
+}
+
+function isBlockElement(element: Element): boolean {
+  const blockTags = ['P', 'DIV', 'ARTICLE', 'SECTION', 'MAIN', 'BLOCKQUOTE', 'LI', 'TD', 'TH', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'];
+  return blockTags.includes(element.tagName);
 }
 
 export function prependCapture(items: CaptureItem[], item: CaptureItem): CaptureItem[] {
   const isDuplicate = items.some(existing =>
     existing.type === item.type &&
     normalizeContent(existing.content) === normalizeContent(item.content) &&
+    normalizeContent(existing.context) === normalizeContent(item.context) &&
     existing.url === item.url
   );
 
