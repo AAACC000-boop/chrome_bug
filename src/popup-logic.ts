@@ -1,7 +1,7 @@
 import { CaptureItem, ContentType } from './types';
 
 export function getVisibleItems(items: CaptureItem[], currentFilter: string, currentSearch: string): CaptureItem[] {
-  const normalizedSearch = currentSearch.toLowerCase();
+  const normalizedSearch = currentSearch.trim().toLowerCase();
 
   return items.filter(item => {
     const matchesFilter = currentFilter === 'all' || item.type === currentFilter;
@@ -20,7 +20,7 @@ export function getOpenTarget(item: CaptureItem): string | null {
   }
 
   if (item.type === ContentType.IMAGE) {
-    return item.content;
+    return item.url;
   }
 
   return item.content;

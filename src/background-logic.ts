@@ -35,7 +35,7 @@ export function extractSurroundingContextFromSelection(doc: Document = document)
   }
 
   const range = selection.getRangeAt(0);
-  const container = range.startContainer;
+  const container = range.commonAncestorContainer;
   const element = container.nodeType === Node.TEXT_NODE
     ? container.parentElement
     : container as Element | null;
@@ -47,7 +47,8 @@ export function prependCapture(items: CaptureItem[], item: CaptureItem): Capture
   const isDuplicate = items.some(existing =>
     existing.type === item.type &&
     normalizeContent(existing.content) === normalizeContent(item.content) &&
-    existing.url === item.url
+    existing.url === item.url &&
+    normalizeContent(existing.context) === normalizeContent(item.context)
   );
 
   if (isDuplicate) {
