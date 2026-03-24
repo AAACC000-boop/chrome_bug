@@ -35,19 +35,40 @@ export function extractSurroundingContextFromSelection(doc: Document = document)
   }
 
   const range = selection.getRangeAt(0);
-  const container = range.startContainer;
-  const element = container.nodeType === Node.TEXT_NODE
+  const container = range.commonAncestorContainer;
+  let element = container.nodeType === Node.TEXT_NODE
     ? container.parentElement
     : container as Element | null;
 
-  return element?.textContent?.trim() || '';
+  const contextElement = findContextElement(element);
+  return contextElement?.textContent?.trim() || '';
+}
+
+function findContextElement(element: Element | null): Element | null {
+  if (!element) {
+    return null;
+  }
+
+  const blockElements = ['P', 'DIV', 'ARTICLE', 'SECTION', 'LI', 'TD', 'TH', 'BLOCKQUOTE', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'];
+
+  let current: Element | null = element;
+
+  while (current) {
+    if (blockElements.includes(current.tagName)) {
+      return current;
+    }
+    current = current.parentElement;
+  }
+
+  return element;
 }
 
 export function prependCapture(items: CaptureItem[], item: CaptureItem): CaptureItem[] {
   const isDuplicate = items.some(existing =>
     existing.type === item.type &&
     normalizeContent(existing.content) === normalizeContent(item.content) &&
-    existing.url === item.url
+    existing.url === item.url &&
+    normalizeContent(existing.context) === normalizeContent(item.context)
   );
 
   if (isDuplicate) {
