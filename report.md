@@ -93,23 +93,77 @@ const isDuplicate = items.some(existing =>
 
 ### Bug 4: 嵌套格式中的选区上下文提取不完整
 
-**问题描述**：当选择的文本开始于嵌套格式标签（如`<strong>`）时，无法正确提取完整的段落上下文。
+**问题描述**：当选择的文本开始于嵌套格式标签（如`<strong>`、`<span>`）时，无法正确提取完整的段落上下文。
 
-**测试用例**：`tests/context.behavior.test.ts
+**根本原因分析**：
+- 最初修复使用`commonAncestorContainer`仅解决了跨节点选择的问题，但未解决更深层次的问题
+- 当选区**完全包含在内联元素内部**时（如只选中`<span>`内的部分文本），`commonAncestorContainer`仍然只是那个内联元素本身
+- 直接返回`element.textContent`导致只获取到选中文本所在的最内层元素的内容，而非完整段落
 
-**修复位置**：`src/background-logic.ts:38
+**测试用例**：`tests/context.behavior.test.ts`, `tests/context-advanced.behavior.test.ts`
 
-**修复前代码**：
+**修复位置**：`src/background-logic.ts:31-64`
+
+**最终修复代码**：
 
 ```typescript
 // 修复前：
-const container = range.startContainer;
+export function extractSurroundingContextFromSelection(doc: Document = document): string {
+  const selection = doc.getSelection();
+  if (!selection || selection.rangeCount === 0) {
+    return '';
+  }
+
+  const range = selection.getRangeAt(0);
+  const container = range.startContainer;
+  const element = container.nodeType === Node.TEXT_NODE
+    ? container.parentElement
+    : container as Element | null;
+
+  return element?.textContent?.trim() || '';
+}
 
 // 修复后：
-const container = range.commonAncestorContainer;
+export function extractSurroundingContextFromSelection(doc: Document = document): string {
+  const selection = doc.getSelection();
+  if (!selection || selection.rangeCount === 0) {
+    return '';
+  }
+
+  const range = selection.getRangeAt(0);
+  const container = range.commonAncestorContainer;
+  let element = container.nodeType === Node.TEXT_NODE
+    ? container.parentElement
+    : container as Element | null;
+
+  const contextElement = findContextElement(element);
+  return contextElement?.textContent?.trim() || '';
+}
+
+function findContextElement(element: Element | null): Element | null {
+  if (!element) {
+    return null;
+  }
+
+  const blockElements = ['P', 'DIV', 'ARTICLE', 'SECTION', 'LI', 'TD', 'TH', 'BLOCKQUOTE', 'PRE', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6'];
+
+  let current: Element | null = element;
+
+  while (current) {
+    if (blockElements.includes(current.tagName)) {
+      return current;
+    }
+    current = current.parentElement;
+  }
+
+  return element;
+}
 ```
 
-**修复说明**：使用`commonAncestorContainer`替代`startContainer`，以获取跨节点的共同祖先容器，从而正确提取完整段落上下文。
+**修复说明**：
+1. 新增`findContextElement`辅助函数，从选区位置向上遍历DOM树
+2. 智能识别语义化块级元素（段落、文章、列表项、表格单元格等）
+3. 确保返回最相关的上下文容器内容，而非仅被选中的内联文本
 
 ---
 
